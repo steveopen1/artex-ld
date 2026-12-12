@@ -568,7 +568,10 @@ export function FindingsTable({
             </React.Fragment>
           );
         })}
-        {(caseRows ? caseRows.length : items.length) === 0 && (
+        {/* 空态必须和「实际渲染的行」用同一个来源：rows 已经是 caseRows（非空）或 items 兜底，
+            这里再按 caseRows 是否存在判断，会在 caseRows=[] + items 有数据时同时渲染数据行和空态
+            （表现就是「列表能滑到底，但底下挂着一个暂无数据」）。 */}
+        {rows.length === 0 && (
           <TableRow>
             <TableCell colSpan={COLUMN_COUNT} className="p-0">
               <FilteredEmptyState
