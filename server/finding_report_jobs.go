@@ -34,7 +34,7 @@ var reportJobOwner = func() string {
 // ---------- 宿主发布校验 ----------
 
 // placeholderMarkers 是"复现步骤里出现就说明这步没真做"的占位写法。
-var placeholderMarkers = []string{"（略）", "(略)", "省略", "TODO", "……"}
+var placeholderMarkers = []string{"（略）", "(略)", "（省略）", "(省略)", "省略号", "TODO", "……"}
 
 // validateFindingReport 是发布闸门：返回缺失项（空 = 通过）。
 //
@@ -161,6 +161,7 @@ func reportJobMessage(job *db.FindingReportJob, findingID, nodeID, evidenceVersi
 		"独立漏洞记录 ID finding_id=%d；探索节点 ID node_id=%d（get_task_node_detail / update_finding_report 用 node_id）。\n\n",
 		job.ID, job.EvidenceVersion, findingID, nodeID)
 	body := "请按你的职责撰写详细报告，并调用 update_finding_report(finding_id=node_id, report, evidence_version) 保存。\n" +
+		"若该漏洞已绑定真实流量，报告里必须有 `### 已绑定真实流量` 小节，逐条列出报文的方法/路径/状态码，并说明它证明了什么。\n" +
 		"发布前系统会做结构校验：必须包含 漏洞概述/影响与危害/复现步骤/证据/修复建议，且复现步骤要分步、不得用省略号或占位；\n" +
 		"不达标时报告会保存为「待补证」草稿而**不会**替换正式报告，你可以补齐后再次提交。\n"
 	if evidenceVersion > 0 {

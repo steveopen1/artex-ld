@@ -33,7 +33,8 @@ func TestValidateFindingReport(t *testing.T) {
 	}{
 		{name: "合格报告", report: good, wantOK: true},
 		{name: "缺修复建议", report: strings.Replace(good, "## 修复建议", "## 其他", 1), wantHas: "修复建议"},
-		{name: "复现步骤含省略", report: strings.Replace(good, "执行 curl -i http://x/api/config", "执行省略（略）", 1), wantHas: "占位"},
+		{name: "复现步骤含省略号占位", report: strings.Replace(good, "执行 curl -i http://x/api/config", "执行……（略）", 1), wantHas: "占位"},
+		{name: "手法里写省略请求头不算占位", report: strings.Replace(good, "执行 curl -i http://x/api/config", "执行 curl 并省略 Token 头（这是被验证的攻击手法）", 1), wantHas: ""},
 		{name: "正文过短", report: "## 漏洞概述\n太短", wantHas: "正文过短"},
 	}
 	for _, c := range cases {
