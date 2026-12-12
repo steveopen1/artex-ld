@@ -15,6 +15,7 @@ import (
 
 	"artex/config"
 	"artex/db"
+	"artex/evidence"
 	"artex/traffic"
 )
 
@@ -29,8 +30,10 @@ type repro struct {
 }
 
 func main() {
-	trafficDir := flag.String("traffic", "/tmp/traffic-dryrun", "traffic 索引目录（脚本自身创建，需含 _index/index.sqlite）")
+	trafficDir := flag.String("traffic", "/tmp/demo-data/traffic", "traffic 数据目录（apply 需含 _blobs 才能取报文快照）")
+	evidenceDir := flag.String("evidence", "/tmp/demo-data/evidence", "证据快照落盘目录（仅 apply）")
 	limit := flag.Int("limit", 0, "最多评估多少条（0 = 全部）")
+	apply := flag.Bool("apply", false, "真正写入绑定（默认只统计）；会连锁生成报告作业")
 	flag.Parse()
 
 	dsn, source, err := config.PostgresDSN()
@@ -49,6 +52,14 @@ func main() {
 		fail("打开 traffic 索引失败: %v", err)
 	}
 	defer tr.Close()
+
+	var store *evidence.Store
+	if *apply {
+		if err := os.MkdirAll(*evidenceDir, 0o755); err != nil {
+			fail("创建证据目录失败: %v", err)
+		}
+		store = evidence.New(pg, tr, *evidenceDir)
+	}
 
 	q := `SELECT f.id, COALESCE(f.task_id,0), f.created_at, f.reproduction::text,
              COALESCE(t.first_run_at, t.created_at)
@@ -89,7 +100,7 @@ func main() {
 
 	ctx := context.Background()
 	_ = ctx
-	resolvedFindings, totalSteps, resolvedSteps := 0, 0, 0
+	resolvedFindings, totalSteps, resolvedSteps, applied := 0, 0, 0, 0
 	byTask := map[int64][2]int{} // taskID -> [有命中, 无命中]
 	var samples []string
 	for _, it := range items {
@@ -110,6 +121,25 @@ func main() {
 		}
 		totalSteps += len(ids)
 		resolvedSteps += hit
+		if *apply && hit > 0 {
+			refs := make([]db.TrafficRef, 0, hit)
+			for i, id := range ids {
+				if id == "" {
+					continue
+				}
+				role := "supporting"
+				if len(refs) == 0 {
+					role = "proof" // 复现的第一步作为结论证据，其余按佐证
+				}
+				refs = append(refs, db.TrafficRef{TrafficID: id, Role: role, Note: fmt.Sprintf("历史回填：复现第 %d 步", i+1)})
+			}
+			if _, err := store.Bind(ctx, it.id, refs); err != nil {
+				fmt.Printf("  ✗ finding#%d 绑定失败: %v\n", it.id, err)
+			} else {
+				applied++
+				fmt.Printf("  ✓ finding#%d 绑定 %d 条证据\n", it.id, len(refs))
+			}
+		}
 		if hit > 0 {
 			resolvedFindings++
 			byTask[it.taskID] = [2]int{byTask[it.taskID][0] + 1, byTask[it.taskID][1]}
@@ -121,10 +151,17 @@ func main() {
 		}
 	}
 
-	fmt.Printf("\n=== Dry-run 结果（未写任何数据）===\n")
+	mode := "Dry-run（未写任何数据）"
+	if *apply {
+		mode = "APPLY（已写入绑定）"
+	}
+	fmt.Printf("\n=== %s ===\n", mode)
 	fmt.Printf("评估漏洞：%d 条\n", len(items))
 	fmt.Printf("可回填（≥1 步命中）：%d 条（%.1f%%）\n", resolvedFindings, pct(resolvedFindings, len(items)))
 	fmt.Printf("步骤命中：%d / %d（%.1f%%）\n", resolvedSteps, totalSteps, pct(resolvedSteps, totalSteps))
+	if *apply {
+		fmt.Printf("实际写入成功：%d 条\n", applied)
+	}
 	fmt.Printf("\n按任务：\n")
 	for tid, c := range byTask {
 		fmt.Printf("  task#%-3d 可回填 %d / 不可回填 %d\n", tid, c[0], c[1])
