@@ -35,6 +35,7 @@ func TestValidateFindingReport(t *testing.T) {
 		{name: "只有一步", report: strings.Replace(goodReport, "### 步骤 2：验证结果\n响应中包含 db_password 字段，说明未鉴权泄露。\n", "", 1), wantHas: "不足 2 步"},
 		{name: "步骤没有预期或实际", report: strings.Replace(strings.Replace(strings.Replace(goodReport, "，预期 200 且返回 JSON 配置", "", 1), "### 步骤 2：验证结果", "### 步骤 2：继续操作", 1), "响应中包含 db_password 字段，说明未鉴权泄露。", "再次发送该请求，观察服务端返回的处理行为。", 1), wantHas: "预期/实际"},
 		{name: "正文过短", report: "## 漏洞概述\n太短", wantHas: "正文过短"},
+		{name: "步骤区开头有空行", report: strings.Replace(goodReport, "## 复现步骤\n", "## 复现步骤\n\n", 1), wantOK: true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

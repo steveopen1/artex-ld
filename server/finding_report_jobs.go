@@ -92,10 +92,10 @@ func splitReportSteps(sec string) []string {
 	var out []string
 	var cur []string
 	flush := func() {
-		if len(cur) > 0 {
-			out = append(out, strings.Join(cur, "\n"))
-			cur = nil
+		if body := strings.TrimSpace(strings.Join(cur, "\n")); body != "" {
+			out = append(out, body)
 		}
+		cur = nil
 	}
 	for _, l := range lines {
 		t := strings.TrimSpace(l)
