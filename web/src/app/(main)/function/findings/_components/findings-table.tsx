@@ -26,6 +26,7 @@ import {
 
 import { CopyButton } from "@/components/copy-button";
 import { FilteredEmptyState } from "@/components/filtered-empty-state";
+import { pickRows, rowsEmpty } from "@/lib/list-rows";
 import { FindingCaseMembers, FindingSeverityCounts } from "@/components/finding-case-list";
 import { Markdown } from "@/components/markdown";
 import { SelectAllControl } from "@/components/select-all-control";
@@ -189,11 +190,10 @@ export function FindingsTable({
 }: FindingsTableProps) {
   const selectableIds = items.map((finding) => finding.finding_id).filter((id): id is string => Boolean(id));
 
-  // caseRows 是「合并组」视图的行模型；平铺/资产视图没有组概念，用 items 直接铺行。
-  // 注意：这里必须判空数组——否则调用方传 []（平铺视图就是这么传的）会得到 0 行，
-  // 表现为「分页写着共 409 条，表格却是暂无数据」。
-  const rows: FindingCaseListRow[] =
-    caseRows && caseRows.length > 0 ? caseRows : items.map((finding) => ({ finding, matched_ids: [] }));
+  const rows: FindingCaseListRow[] = pickRows(
+    caseRows,
+    items.map((finding) => ({ finding, matched_ids: [] })),
+  );
 
   const shared: Omit<FindingsTableProps, "items" | "caseRows"> = {
     presentation,
@@ -568,13 +568,11 @@ export function FindingsTable({
             </React.Fragment>
           );
         })}
-        {/* 空态必须和「实际渲染的行」用同一个来源：rows 已经是 caseRows（非空）或 items 兜底，
-            这里再按 caseRows 是否存在判断，会在 caseRows=[] + items 有数据时同时渲染数据行和空态
-            （表现就是「列表能滑到底，但底下挂着一个暂无数据」）。 */}
-        {rows.length === 0 && (
+        {rowsEmpty(rows) && (
           <TableRow>
             <TableCell colSpan={COLUMN_COUNT} className="p-0">
               <FilteredEmptyState
+                rows={rows}
                 title="没有匹配的发现"
                 description="当前筛选条件下没有匹配的发现，可以清除筛选条件后重新浏览。"
                 total={totalHint}

@@ -190,6 +190,7 @@ export function PageState({
   loading,
   error,
   empty,
+  rows,
   filtered = false,
   onClearFilters,
   onRetry,
@@ -203,6 +204,7 @@ export function PageState({
   empty?: boolean;
   /** true = 空结果是筛选造成的：走 FilteredEmptyState（带「清除筛选」）。 */
   filtered?: boolean;
+  rows?: readonly unknown[];
   onClearFilters?: () => void;
   onRetry?: () => void;
   skeleton?: SkeletonShape;
@@ -212,7 +214,8 @@ export function PageState({
 }) {
   if (loading) return <PageSkeleton shape={skeleton} rows={skeletonRows} />;
   if (error) return <PageError message={error} onRetry={onRetry} />;
-  if (empty) {
+  const isEmpty = rows ? rows.length === 0 : Boolean(empty);
+  if (isEmpty) {
     // 筛选导致为空与数据本身为空是两件事：前者要给「清除筛选」的出口，
     // 后者要说明「数据产生后会出现在这里」。混成一句会让用户反复清筛选。
     if (filtered) {

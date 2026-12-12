@@ -339,7 +339,7 @@ export default function AgentsPage() {
           <PageState
             loading={loading}
             error={error}
-            empty={agents.length === 0}
+            rows={agents}
             onRetry={() => {
               setLoading(true);
               reload();

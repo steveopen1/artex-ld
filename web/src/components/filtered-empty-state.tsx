@@ -31,6 +31,7 @@ export interface FilteredEmptyStateProps {
   /** 清除筛选按钮文案。 */
   clearLabel?: string;
   className?: string;
+  rows?: readonly unknown[];
 }
 
 /**
@@ -46,7 +47,9 @@ export function FilteredEmptyState({
   onClearFilters,
   clearLabel = "清除筛选",
   className,
+  rows,
 }: FilteredEmptyStateProps) {
+  if (rows && rows.length > 0) return null;
   const filtered = hasFilters;
   return (
     <div className={className ?? "py-12"}>
