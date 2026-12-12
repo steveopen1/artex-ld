@@ -39,7 +39,7 @@ function SiteFavicon({ item }: { item: AssetIconItem }) {
       <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-white/90">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={api.assetIconUrl(item.host, item.fetched_at)}
+          src={item.signed_url || api.assetIconUrl(item.host, item.fetched_at)}
           alt={`${item.host} 图标`}
           className="size-7 object-contain"
           loading="lazy"

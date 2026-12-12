@@ -173,7 +173,7 @@ export function AssetsOverview({
                       {item.has_icon ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img
-                          src={api.assetIconUrl(item.host, item.fetched_at)}
+                          src={item.signed_url || api.assetIconUrl(item.host, item.fetched_at)}
                           alt=""
                           className="size-6 object-contain"
                         />

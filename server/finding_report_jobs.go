@@ -33,29 +33,102 @@ var reportJobOwner = func() string {
 
 // ---------- 宿主发布校验 ----------
 
-// placeholderMarkers 是"复现步骤里出现就说明这步没真做"的占位写法。
-var placeholderMarkers = []string{"（略）", "(略)", "（省略）", "(省略)", "省略号", "TODO", "……"}
+var placeholderMarkers = []string{"（略）", "(略)", "（省略）", "(省略)", "省略号", "TODO"}
+
+const (
+	reportStepMinRunes     = 15
+	reportStepPlaceholderN = 60
+)
 
 // validateFindingReport 是发布闸门：返回缺失项（空 = 通过）。
 //
-// 只做"结构与占位"校验，不做事实审计（模型必须自己区分已验证/推断/未知）。
+// 判据全部是结构性的（章节、步骤数、单步信息量、是否给出预期/实际），
+// 占位词只作为"短步骤"的旁证，不做全文子串匹配——否则「省略 Token 头」
+// 这类正当手法描述会被误判。
 func validateFindingReport(report string) []string {
 	var missing []string
 	if utf8.RuneCountInString(strings.TrimSpace(report)) < reportJobMinChars {
 		missing = append(missing, fmt.Sprintf("正文过短（<%d 字符）", reportJobMinChars))
 	}
 	missing = append(missing, missingReportSections(report)...)
-	if sec := reportStepSection(report); sec != "" {
-		for _, m := range placeholderMarkers {
-			if strings.Contains(sec, m) {
-				missing = append(missing, "复现步骤含占位/省略（"+m+"）")
-				break
-			}
-		}
-	} else {
+	sec := reportStepSection(report)
+	if strings.TrimSpace(sec) == "" {
 		missing = append(missing, "复现步骤没有分步骤内容")
+		return missing
+	}
+	steps := splitReportSteps(sec)
+	if len(steps) < 2 {
+		missing = append(missing, "复现步骤不足 2 步（需要可逐步照做的过程）")
+	}
+	for i, st := range steps {
+		body := strings.TrimSpace(st)
+		n := utf8.RuneCountInString(body)
+		if n < reportStepPlaceholderN && hasPlaceholderMarker(body) {
+			missing = append(missing, fmt.Sprintf("复现第 %d 步是占位描述", i+1))
+			continue
+		}
+		if n < reportStepMinRunes {
+			missing = append(missing, fmt.Sprintf("复现第 %d 步内容过短（%d 字符）", i+1, n))
+		}
+	}
+	if !strings.Contains(sec, "预期") && !strings.Contains(sec, "实际") && !strings.Contains(sec, "结果") {
+		missing = append(missing, "复现步骤缺少预期/实际结果")
 	}
 	return missing
+}
+
+func hasPlaceholderMarker(s string) bool {
+	for _, m := range placeholderMarkers {
+		if strings.Contains(s, m) {
+			return true
+		}
+	}
+	return false
+}
+
+// splitReportSteps 按三级标题或行首序号切步骤；两种都没有时整段视为一步。
+func splitReportSteps(sec string) []string {
+	lines := strings.Split(sec, "\n")
+	var out []string
+	var cur []string
+	flush := func() {
+		if len(cur) > 0 {
+			out = append(out, strings.Join(cur, "\n"))
+			cur = nil
+		}
+	}
+	for _, l := range lines {
+		t := strings.TrimSpace(l)
+		if strings.HasPrefix(t, "###") || isOrderedStepLine(t) {
+			flush()
+			continue
+		}
+		cur = append(cur, l)
+	}
+	flush()
+	if len(out) == 0 {
+		return []string{sec}
+	}
+	return out
+}
+
+func isOrderedStepLine(t string) bool {
+	r := []rune(t)
+	if len(r) == 0 {
+		return false
+	}
+	i := 0
+	for i < len(r) && r[i] >= '0' && r[i] <= '9' {
+		i++
+	}
+	if i == 0 || i > 2 || i >= len(r) {
+		return false
+	}
+	switch r[i] {
+	case '.', '、', ')', '）':
+		return true
+	}
+	return false
 }
 
 // reportStepSection 截取「复现步骤」这一节（到下一个二级标题为止）。

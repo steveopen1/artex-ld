@@ -318,6 +318,7 @@ export interface AssetIconItem {
   status: string;
   content_type?: string;
   icon_url?: string;
+  signed_url?: string;
   page_url?: string;
   error?: string;
   fetched_at?: string;

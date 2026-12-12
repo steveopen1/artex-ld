@@ -35,7 +35,7 @@ function HostFavicon({ host, icon }: { host?: string; icon?: AssetIconItem }) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={api.assetIconUrl(icon.host, icon.fetched_at)}
+        src={icon.signed_url || api.assetIconUrl(icon.host, icon.fetched_at)}
         alt=""
         className="size-4 shrink-0 rounded-sm"
         loading="lazy"

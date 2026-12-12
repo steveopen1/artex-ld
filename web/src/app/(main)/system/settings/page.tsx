@@ -706,6 +706,29 @@ export default function SystemSettingsPage() {
         </div>
       </div>
 
+      {loaded ? (() => {
+        const off: { name: string; effect: string }[] = [];
+        if (!trafficCapture) off.push({ name: "流量捕获", effect: "整条链路都没有录制报文，漏洞证据与报告都会缺包" });
+        if (!agentTrafficBinding) off.push({ name: "Agent 自动绑定流量", effect: "新漏洞的报告不会关联真实报文，复现步骤只有文字" });
+        if (!intelligenceEnabled) off.push({ name: "任务情报", effect: "任务的情报与凭据页不会有新内容" });
+        if (!credentialAgent) off.push({ name: "凭据整理 Agent", effect: "收集到的凭据不会被自动归并整理" });
+        if (!browserScreenshot) off.push({ name: "浏览器截图", effect: "报告与证据里不会有自动化截图" });
+        if (!opsecEnabled) off.push({ name: "OPSEC 隐匿", effect: "高强度操作不会追加隐匿约束" });
+        if (!off.length) return null;
+        return (
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm">
+            <div className="font-medium">以下能力当前关闭，对应页面会表现为「没有数据」</div>
+            <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-muted-foreground">
+              {off.map((item) => (
+                <li key={item.name}>
+                  <span className="text-foreground">{item.name}</span>：{item.effect}
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })() : null}
+
       <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:items-start">
         <aside className="shrink-0 lg:sticky lg:top-4 lg:w-64">
           <div className="rounded-xl border bg-card/60 p-2 shadow-sm">

@@ -311,7 +311,7 @@ export function OverviewTab({ taskId, onOpenTab }: { taskId: string; onOpenTab?:
       <WorkforceStrip taskId={taskId} taskStatus={task?.status} />
       <ReportJobsStrip taskId={taskId} />
 
-      <ExecutionCalibration taskId={taskId} reviewEnabled={task?.review_enabled !== false} onOpenTab={onOpenTab} />
+      <ExecutionCalibration taskId={taskId} onOpenTab={onOpenTab} />
 
       {/* 原始任务描述与目标(创建时填写的),置顶便于随时回看。 */}
       <Card>

@@ -567,8 +567,8 @@ func (s *Server) reviewListProposed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !t.ReviewEnabled {
-		// 【增强·P-REVIEW·D2c】任务级总开关（m03934）：未开启审核的任务拒绝审核域请求
-		writeErr(w, 409, "该任务未开启意图审核（review_enabled=false）")
+		// 读接口不用错误码表达开关状态：未开启审核=正常状态+空列表，调用方无需按异常处理。
+		writeJSON(w, 200, map[string]any{"enabled": false, "intents": []any{}})
 		return
 	}
 	ns, err := t.Store.ProposedIntents(100) // D3
@@ -588,7 +588,7 @@ func (s *Server) reviewListProposed(w http.ResponseWriter, r *http.Request) {
 			"content_version": n.ContentVersion,
 		})
 	}
-	writeJSON(w, 200, map[string]any{"intents": out})
+	writeJSON(w, 200, map[string]any{"enabled": true, "intents": out})
 }
 
 // resolveReviewVersion 解析审核端点的 expected_version：显式携带时严格 CAS；

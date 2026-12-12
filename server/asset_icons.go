@@ -11,14 +11,18 @@ package server
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"crypto/tls"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -59,6 +63,7 @@ type assetIconDTO struct {
 	Error       string `json:"error"`
 	FetchedAt   string `json:"fetched_at"`
 	HasIcon     bool   `json:"has_icon"`
+	SignedURL   string `json:"signed_url"`
 }
 
 func iconDTO(item db.SiteIcon) assetIconDTO {
@@ -86,7 +91,9 @@ func (s *Server) listAssetIcons(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]assetIconDTO, 0, len(items))
 	for _, item := range items {
-		out = append(out, iconDTO(item))
+		dto := iconDTO(item)
+		dto.SignedURL = s.signedIconURL(item.Host)
+		out = append(out, dto)
 	}
 	s.iconScanMu.Lock()
 	running := s.iconScanRunning
@@ -168,6 +175,12 @@ func (s *Server) assetIconImage(w http.ResponseWriter, r *http.Request) {
 	if host == "" || strings.ContainsAny(host, "\r\n") {
 		http.NotFound(w, r)
 		return
+	}
+	if !s.assetIconSigOK(host, r.URL.Query().Get("exp"), r.URL.Query().Get("sig")) {
+		if tok := extractToken(r); tok == "" || !verifyJWT(tok, s.jwtKey) {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
 	}
 	data, contentType, err := store.SiteIconData(host)
 	if err != nil {
@@ -381,4 +394,28 @@ func truncateErr(s string, max int) string {
 		return s
 	}
 	return string(runes[:max])
+}
+
+const assetIconSigTTL = 7 * 24 * time.Hour
+
+func (s *Server) iconSig(host string, exp int64) string {
+	mac := hmac.New(sha256.New, s.jwtKey)
+	mac.Write([]byte(host))
+	mac.Write([]byte("|"))
+	mac.Write([]byte(strconv.FormatInt(exp, 10)))
+	return hex.EncodeToString(mac.Sum(nil))[:32]
+}
+
+func (s *Server) signedIconURL(host string) string {
+	exp := time.Now().Add(assetIconSigTTL).Unix()
+	return "/api/asset-icons/" + url.PathEscape(host) +
+		"?exp=" + strconv.FormatInt(exp, 10) + "&sig=" + s.iconSig(host, exp)
+}
+
+func (s *Server) assetIconSigOK(host, expRaw, sig string) bool {
+	exp, err := strconv.ParseInt(expRaw, 10, 64)
+	if err != nil || exp < time.Now().Unix() || sig == "" {
+		return false
+	}
+	return hmac.Equal([]byte(sig), []byte(s.iconSig(host, exp)))
 }
