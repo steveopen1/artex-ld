@@ -139,6 +139,18 @@ func (d *DB) ClaimFindingReportJobs(ctx context.Context, owner string, limit int
 	if limit <= 0 {
 		limit = 1
 	}
+	// limit 是「全局并发上限」而不是「每轮领取条数」：只把它当 LIMIT 用的话，
+	// 3 秒一轮的 tick 会不断追加领取，running 数量没有上界（实测一次回填瞬间堆到 62 个）。
+	// 这里先扣掉仍在租约内的 running，再决定这一轮还能领几个。
+	var active int
+	if err := d.QueryRowContext(ctx, `SELECT count(*) FROM finding_report_jobs
+		WHERE status='running' AND lease_until IS NOT NULL AND lease_until > now()`).Scan(&active); err != nil {
+		return nil, err
+	}
+	if active >= limit {
+		return nil, nil
+	}
+	limit -= active
 	rows, err := d.QueryContext(ctx, `
 WITH picked AS (
     SELECT id FROM finding_report_jobs
